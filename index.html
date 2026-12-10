@@ -1,1 +1,228 @@
-Create a mobile-friendly supermarket management system called SHILO SUPERMARKET. Include product management, selling prices, stock tracking, sales records, daily profit reports and password login. Use English and Swahili.
+
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHILLO SUPERMARKET</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial;color:#172033}
+header{background:#075e46;color:white;padding:20px}
+header h2{margin:0}
+main{max-width:950px;margin:auto;padding:14px}
+.card{background:white;padding:16px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0001}
+input,select,button{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:7px;font-size:16px}
+button{background:#087b56;color:white;border:0;font-weight:bold}
+.red{background:#c0392b}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#e0f5e9;padding:15px;border-radius:10px}
+.stat b{font-size:20px}
+.hidden{display:none}
+table{width:100%;border-collapse:collapse}
+td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}
+</style>
+</head>
+<body>
+<header>
+<h2>SHILLO SUPERMARKET</h2>
+<p>Business Management System</p>
+</header>
+<main>
+<div id="login" class="card">
+<h3>Welcome to Shillo</h3>
+<p>Default password: 1234</p>
+<input id="pin" type="password" placeholder="Enter password">
+<button onclick="login()">LOGIN</button>
+<p id="error"></p>
+</div>
+
+<div id="app" class="hidden">
+<div class="stats">
+<div class="stat">Products<br><b id="total">0</b></div>
+<div class="stat">Stock Value<br><b id="stock">KSh 0</b></div>
+<div class="stat">Today's Sales<br><b id="sales">KSh 0</b></div>
+<div class="stat">Today's Profit<br><b id="profit">KSh 0</b></div>
+</div>
+
+<div class="card">
+<h3>ADD PRODUCT / ONGEZA BIDHAA</h3>
+<input id="name" placeholder="Product name">
+<input id="buy" type="number" min="0" placeholder="Buying price">
+<input id="price" type="number" min="0" placeholder="Selling price">
+<input id="qty" type="number" min="1" placeholder="Quantity">
+<button onclick="addProduct()">SAVE PRODUCT</button>
+</div>
+
+<div class="card">
+<h3>PRODUCTS / BIDHAA</h3>
+<input id="search" placeholder="Search product..." oninput="showProducts()">
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Product</th><th>Stock</th><th>Price</th><th>Action</th></tr></thead>
+<tbody id="products"></tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h3>RECORD SALE / REKODI MAUZO</h3>
+<select id="saleProduct"></select>
+<input id="saleQty" type="number" min="1" placeholder="Quantity sold">
+<button onclick="sell()">CONFIRM SALE</button>
+</div>
+
+<div class="card">
+<h3>SALES HISTORY / HISTORIA YA MAUZO</h3>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Product</th><th>Qty</th><th>Total</th><th>Time</th></tr></thead>
+<tbody id="history"></tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h3>CHANGE PASSWORD</h3>
+<input id="newPin" type="password" placeholder="New password">
+<button onclick="changePin()">CHANGE PASSWORD</button>
+<button class="red" onclick="logout()">LOGOUT</button>
+</div>
+</div>
+</main>
+
+<script>
+let items=JSON.parse(localStorage.getItem("shillo_items")||"[]");
+let records=JSON.parse(localStorage.getItem("shillo_records")||"[]");
+let pin=localStorage.getItem("shillo_password")||"1234";
+
+function save(){
+localStorage.setItem("shillo_items",JSON.stringify(items));
+localStorage.setItem("shillo_records",JSON.stringify(records));
+}
+
+function login(){
+if(document.getElementById("pin").value===pin){
+document.getElementById("login").classList.add("hidden");
+document.getElementById("app").classList.remove("hidden");
+refresh();
+}else{
+document.getElementById("error").innerText="Wrong password!";
+}
+}
+
+function logout(){
+document.getElementById("app").classList.add("hidden");
+document.getElementById("login").classList.remove("hidden");
+document.getElementById("pin").value="";
+}
+
+function addProduct(){
+let name=document.getElementById("name").value.trim();
+let buy=Number(document.getElementById("buy").value);
+let price=Number(document.getElementById("price").value);
+let qty=Number(document.getElementById("qty").value);
+
+if(!name||buy<=0||price<=0||qty<=0||!Number.isInteger(qty)){
+alert("Enter valid details");
+return;
+}
+let old=items.find(p=>p.name.toLowerCase()===name.toLowerCase());
+if(old){
+old.qty+=qty;
+old.buy=buy;
+old.price=price;
+}else{
+items.push({id:Date.now(),name,buy,price,qty});
+}
+save();
+["name","buy","price","qty"].forEach(id=>document.getElementById(id).value="");
+refresh();
+alert("Product saved!");
+}
+
+function showProducts(){
+let q=document.getElementById("search").value.toLowerCase();
+document.getElementById("products").innerHTML=items
+.filter(p=>p.name.toLowerCase().includes(q))
+.map(p=>`<tr>
+<td>${escapeHTML(p.name)}</td>
+<td>${p.qty}</td>
+<td>KSh ${p.price}</td>
+<td><button onclick="deleteProduct(${p.id})" class="red">Delete</button></td>
+</tr>`).join("");
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function deleteProduct(id){
+if(confirm("Delete this product?")){
+items=items.filter(p=>p.id!==id);
+save();
+refresh();
+}
+}
+
+function sell(){
+let id=Number(document.getElementById("saleProduct").value);
+let qty=Number(document.getElementById("saleQty").value);
+let p=items.find(x=>x.id===id);
+
+if(!p||!Number.isInteger(qty)||qty<=0){
+alert("Select product and valid quantity");
+return;
+}
+if(p.qty<qty){
+alert("Not enough stock!");
+return;
+}
+p.qty-=qty;
+records.unshift({
+name:p.name,qty:qty,total:p.price*qty,
+profit:(p.price-p.buy)*qty,
+date:new Date().toLocaleDateString(),
+time:new Date().toLocaleTimeString()
+});
+document.getElementById("saleQty").value="";
+save();
+refresh();
+alert("Sale recorded!");
+}
+
+function refresh(){
+let today=new Date().toLocaleDateString();
+let todays=records.filter(r=>r.date===today);
+document.getElementById("total").innerText=items.length;
+document.getElementById("stock").innerText="KSh "+items.reduce((s,p)=>s+p.buy*p.qty,0).toLocaleString();
+document.getElementById("sales").innerText="KSh "+todays.reduce((s,r)=>s+r.total,0).toLocaleString();
+document.getElementById("profit").innerText="KSh "+todays.reduce((s,r)=>s+r.profit,0).toLocaleString();
+
+showProducts();
+
+document.getElementById("saleProduct").innerHTML=
+'<option value="">Choose product</option>'+
+items.map(p=>`<option value="${p.id}">${escapeHTML(p.name)} (Stock: ${p.qty})</option>`).join("");
+
+document.getElementById("history").innerHTML=records.slice(0,50).map(r=>
+`<tr><td>${escapeHTML(r.name)}</td><td>${r.qty}</td><td>KSh ${r.total}</td><td>${r.time}</td></tr>`
+).join("");
+}
+
+function changePin(){
+let p=document.getElementById("newPin").value;
+if(p.length<4){
+alert("Password must have at least 4 characters");
+return;
+}
+pin=p;
+localStorage.setItem("shillo_password",pin);
+document.getElementById("newPin").value="";
+alert("Password changed!");
+}
+
+refresh();
+</script>
+</body>
+</html>
